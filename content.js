@@ -7,9 +7,15 @@
       );
   }
 
+  function getCurrentStoryPhoto() {
+    return document.querySelector(
+        "#stories_list .stories_item.active .stories_photo"
+      );
+  }
+
   function getButtonContainer() {
     return document.querySelector(
-        "#stories_list .stories_item.active .stories_header .stories_author_inner"
+        "#stories_list .stories_item.active .stories_author_inner"
       );
   }
 
@@ -23,17 +29,82 @@
     e.stopImmediatePropagation();
   }
 
-  function openVideoUrl(video) {
-    const src = video?.src || video?.getAttribute("src");
-    if (!src) {
-      alert("src not found in video");
-      return;
+  function extractUrlFromBackgroundImage(backgroundImage) {
+    if (!backgroundImage || backgroundImage === "none") return null;
+
+    const match = backgroundImage.match(/^url\((.*)\)$/i);
+    if (!match) return null;
+
+    let url = match[1].trim();
+
+    if (
+      (url.startsWith('"') && url.endsWith('"')) ||
+      (url.startsWith("'") && url.endsWith("'"))
+    ) {
+      url = url.slice(1, -1);
     }
 
-    window.open(src, "_blank");
+    return url;
   }
 
-  function createButton(video, container) {
+  function getStoryData() {
+    const video = getCurrentStoryVideo();
+    if (video?.src) {
+      return {
+        type: "video",
+        url: video.src || video.getAttribute("src"),
+        filename: `vk-story-${Date.now()}.mp4`
+      };
+    }
+
+    const photo = getCurrentStoryPhoto();
+    if (photo) {
+      const bg = window.getComputedStyle(photo).backgroundImage || photo.style.backgroundImage;
+      const url = extractUrlFromBackgroundImage(bg);
+
+      if (url) {
+        let ext = "jpg";
+
+        if (url.startsWith("data:image/")) {
+          const mimeMatch = url.match(/^data:image\/([a-zA-Z0-9+.-]+);/i);
+          if (mimeMatch?.[1]) {
+            const type = mimeMatch[1].toLowerCase();
+            ext = type === "jpeg" ? "jpg" : type;
+          }
+        } else {
+          try {
+            const parsed = new URL(url, location.href);
+            const pathname = parsed.pathname.toLowerCase();
+            const extMatch = pathname.match(/\.([a-z0-9]{3,5})$/i);
+            if (extMatch?.[1]) {
+              ext = extMatch[1];
+            }
+          } catch (_) {}
+        }
+
+        return {
+          type: "photo",
+          url,
+          filename: `vk-story-${Date.now()}.${ext}`
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function downloadUrl(url, filename) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.target = "_blank";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function createButton(container) {
     removeOldButton();
 
     const btn = document.createElement("button");
@@ -51,7 +122,7 @@
       lineHeight: "1",
       border: "none",
       borderRadius: "8px",
-      background: "rgba(0, 0, 0, 0.55)",
+      background: "rgba(0, 255, 0, 0.55)",
       color: "#fff",
       cursor: "pointer",
       whiteSpace: "nowrap",
@@ -62,11 +133,11 @@
     });
 
     btn.addEventListener("mouseenter", () => {
-      btn.style.background = "rgba(0, 0, 0, 0.7)";
+      btn.style.background = "rgba(0, 255, 0, 0.7)";
     });
 
     btn.addEventListener("mouseleave", () => {
-      btn.style.background = "rgba(0, 0, 0, 0.55)";
+      btn.style.background = "rgba(0, 255, 0, 0.55)";
     });
 
     ["pointerdown", "mousedown", "mouseup", "touchstart", "touchend"].forEach((eventName) => {
@@ -78,7 +149,14 @@
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      openVideoUrl(video);
+
+      const storyData = getStoryData();
+      if (!storyData?.url) {
+        alert("Data not found");
+        return;
+      }
+
+      downloadUrl(storyData.url, storyData.filename);
     });
 
     const computed = window.getComputedStyle(container);
@@ -96,10 +174,10 @@
   }
 
   function updateButton() {
-    const video = getCurrentStoryVideo();
     const container = getButtonContainer();
+    const storyData = getStoryData();
 
-    if (!video?.src || !container) {
+    if (!container || !storyData?.url) {
       removeOldButton();
       return;
     }
@@ -109,7 +187,7 @@
       return;
     }
 
-    createButton(video, container);
+    createButton(container);
   }
 
   const observer = new MutationObserver(updateButton);
