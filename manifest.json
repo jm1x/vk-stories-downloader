@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "VK Stories Downloader",
+  "version": "1.0",
+  "description": "Добавляет кнопку скачивания сторис на vk.com",
+  "host_permissions": [
+    "*://vk.com/*",
+    "*://*.vk.com/*",
+    "*://*.okcdn.ru/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://vk.com/*",
+        "*://*.vk.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
